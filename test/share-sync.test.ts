@@ -7,7 +7,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -15,6 +15,7 @@ import { newSentState } from "../src/cloud/share-bundle.js";
 import { changedSessions, maybeShareSyncInBackground, readSyncState, runSync, syncDir, syncDue, writeSyncState, type SyncState } from "../src/cloud/share-sync.js";
 import { QUIET_MS } from "../src/cloud/share-sync-state.js";
 import type { SharedSession } from "../src/cloud/workspace.js";
+import { bundleSession } from "../src/cloud/share-session.js";
 import { secretReason } from "../src/notes/secrets.js";
 
 const OPENAI = "sk-" + "proj-" + "Q7x2Lm9Pz4Rt8Vb1Nc6Kw3Hy5Jd0Fs";
@@ -100,6 +101,8 @@ test("runSync: sends what changed into the same bundle, scrubbed, keeps a readab
   assert.deepEqual(after.lastRun, { at: NOW, sent: 2 }, "the run writes down what it did, for the status to show");
   assert.ok(after.setupHash);
   assert.ok(after.sessions["bbbb0000-0000-4000-8000-000000000001"], "a left-out session is passed over for good");
+  assert.equal(after.sizes?.["aaaa0000-0000-4000-8000-000000000002"], statSync(paths.fresh).size, "a sent session's size is kept");
+  assert.equal(after.sizes?.["aaaa0000-0000-4000-8000-000000000001"], statSync(paths.old).size, "one sent before sizes were kept learns its size, without going again");
 
   // Nothing changed: nothing goes.
   const quiet = collector();
@@ -115,6 +118,30 @@ test("runSync: sends what changed into the same bundle, scrubbed, keeps a readab
   assert.match(gunzipSync(Buffer.from(grown.got[0]!.transcript_gz, "base64")).toString("utf8"), /and one more thing/);
 });
 
+test("runSync: a session whose time moves with nothing written isn't sent again", async () => {
+  const { home, env, paths } = synced();
+  await runSync({ home, who: [home], send: collector().send, trailVersion: "0.29.0", env, now: NOW });
+  // Something on the laptop moves session files' times forward without writing to them.
+  for (const p of [paths.old, paths.fresh, paths.private]) utimesSync(p, new Date(NOW - HOUR), new Date(NOW - HOUR));
+  const again = collector();
+  assert.deepEqual(await runSync({ home, who: [home], send: again.send, trailVersion: "0.29.0", env, now: NOW + 1000 }), { sent: 0, skipped: 0 });
+  assert.deepEqual(again.got, []);
+  assert.deepEqual(changedSessions(readSyncState(env)!, home, NOW + 1000), [], "and none counts as changed");
+});
+
+test("runSync: a session sent before sizes were kept, whose time has moved, goes once more, then by its size", async () => {
+  const { home, env, paths } = synced();
+  const OLD = "aaaa0000-0000-4000-8000-000000000001";
+  utimesSync(paths.old, new Date(NOW - HOUR), new Date(NOW - HOUR));
+  const first = collector();
+  await runSync({ home, who: [home], send: first.send, trailVersion: "0.29.0", env, now: NOW });
+  assert.ok(first.got.some((b) => b.session_id === OLD), "with no size to go by, its time is all there is");
+  utimesSync(paths.old, new Date(NOW - 30 * 60_000), new Date(NOW - 30 * 60_000));
+  const second = collector();
+  await runSync({ home, who: [home], send: second.send, trailVersion: "0.29.0", env, now: NOW + 1000 });
+  assert.ok(!second.got.some((b) => b.session_id === OLD), "its size is kept now, so a moved time alone doesn't send it");
+});
+
 test("runSync: a send that fails stops there and keeps what went; the next run sends only the rest", async () => {
   const { home, env } = synced();
   const broke = collector(0);
@@ -124,6 +151,26 @@ test("runSync: a send that fails stops there and keeps what went; the next run s
   const next = collector();
   await runSync({ home, who: [home], send: next.send, trailVersion: "0.29.0", env, now: NOW + 1000 });
   assert.deepEqual(next.got.map((b) => b.kind), ["session", "setup"]);
+});
+
+test("runSync: a session the scrub fails on is skipped until it grows, and the rest still go", async () => {
+  const { home, env } = synced();
+  const c = collector();
+  const r = await runSync({
+    home,
+    who: [home],
+    send: c.send,
+    trailVersion: "0.29.0",
+    env,
+    now: NOW,
+    scrub: (f, who) => {
+      if (f.id === "aaaa0000-0000-4000-8000-000000000002") throw new RangeError("Maximum call stack size exceeded");
+      return bundleSession(f, who);
+    },
+  });
+  assert.deepEqual(r, { sent: 1, skipped: 2 }, "the failing session and the left-out folder are skipped; the setup still goes");
+  assert.deepEqual(c.got.map((b) => b.kind), ["setup"]);
+  assert.ok(readSyncState(env)!.sessions["aaaa0000-0000-4000-8000-000000000002"], "it isn't tried again on every run");
 });
 
 test("runSync: one run at a time, and none once stopped or never turned on", async () => {

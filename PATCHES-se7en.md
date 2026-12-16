@@ -2,7 +2,7 @@
 
 This file inventories the fork delta from `trailhq/Trail-Code`.
 
-The fork is synchronized with upstream `0.28.0` (`25ea4c7`) and is named
+The fork incorporates the source changes from upstream `0.30.5` (`2b66a3d`) and is named
 `trail-code-se7en`. Its primary command is `trail`; `graft` remains a compatible
 alias from the same package, not a second installation. Pascal's
 case-insensitive resolution remains compatible with upstream's language-family
@@ -49,6 +49,12 @@ only for this diagnostic shape, outside the ordinary fast hook path.
 Fork release `0.29.1` recognizes Codex's `Bash` PreToolUse label for its native
 Windows PowerShell route. Other hosts and explicit non-PowerShell shells do
 not get the read-only SHA256 exception; the command verifier is unchanged.
+
+Fork release `0.30.5` keeps session sharing behind `TRAIL_SHARE_SESSION=1`.
+The command requires an existing sign-in and never starts a login flow.
+Stopping an existing sync remains available without opting in. The fork
+retains its own package identity and installer URLs. The upstream MCP
+registry identity and development server configuration are excluded.
 
 ## Modified upstream files
 
