@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.0 (SE7EN)
+
+- Adopt Trail 0.31.0 graph resolution, WASM memory cleanup, workspace stats,
+  credential redaction and MCP configuration fixes.
+- Preserve the Delphi extractor, fork installer and explicit sharing controls.
+
 ## Unreleased
 
 ### Added

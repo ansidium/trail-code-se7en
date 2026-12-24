@@ -17,6 +17,7 @@ import { toPosixPath } from "../util/paths.js";
 import type { EdgeV1, Kind, NodeV1, Relation } from "./types.js";
 import { languageOf, type RawEdge } from "./extract.js";
 import { genericLangOf } from "./generic.js";
+import { resolveTsAlias, type TsPathConfig } from "./ts-paths.js";
 
 const IMPORT_EXTS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".py"];
 /** C/C++ source + header extensions, for resolving `#include` targets. */
@@ -127,6 +128,9 @@ export interface ResolveOptions {
    * (`example.com/app/pkg/util`) to the in-repo directory they name, relative to the
    * owning module's `go.mod` location. Empty/absent → Go imports stay external strings. */
   goModules?: GoModule[];
+  /** Compiled TS/JS path aliases. They are scoped to config directories and
+   * resolve only when a candidate is present in this graph. */
+  tsAliases?: TsPathConfig[];
 }
 
 export function resolveEdges(
@@ -288,16 +292,18 @@ export function resolveEdges(
                     ? resolvePhpUse(e.specifier, phpFilesBySuffix)
                     : e.file.endsWith(".gleam")
                       ? resolveGleamImport(e.specifier, gleamFilesBySuffix)
-                      : resolveImport(e.specifier, e.file, byId);
+                      : resolveImport(e.specifier, e.file, byId, opts.tsAliases);
       add(e.source, target, "imports", "extracted");
     } else if (e.relation === "extends" || e.relation === "implements") {
       // `implements` also resolves to a `trait` — PHP models trait composition
       // (`use SomeTrait;`) as an implements edge, and a trait is a valid target.
-      const kinds: Kind[] = e.relation === "implements" ? ["interface", "trait"] : ["class", "interface"];
-      const hit = resolveName(
-        e.name!, e.file, kinds, perFileName, globalName,
-        e.caseInsensitive, perFileNameFolded, globalNameFolded,
-      );
+      const isGo = e.file.endsWith(".go");
+      const kinds: Kind[] =
+        e.relation === "implements" ? ["interface", "trait"] : isGo ? ["struct", "interface"] : ["class", "interface"];
+      let hit = resolveName(e.name!, e.file, kinds, perFileName, globalName,
+        e.caseInsensitive, perFileNameFolded, globalNameFolded);
+      // A Go embed names a type in the embedder's own package, never one elsewhere.
+      if (isGo && hit && posix.dirname(hit.id.split("#")[0]) !== posix.dirname(toPosixPath(e.file))) hit = null;
       // an unresolved base is usually an external/imported type — keep the name.
       add(e.source, hit?.id ?? e.name!, e.relation, hit?.confidence ?? "inferred");
     } else if (e.relation === "references" && e.name) {
@@ -309,7 +315,7 @@ export function resolveEdges(
           ? resolvePhpUse(e.specifier, phpFilesBySuffix)
           : e.file.endsWith(".gleam")
             ? resolveGleamImport(e.specifier, gleamFilesBySuffix)
-            : resolveImport(e.specifier, e.file, byId);
+            : resolveImport(e.specifier, e.file, byId, opts.tsAliases);
         if (!byId.has(targetFile)) continue; // external or unresolved module
         const candidates = narrowGleamByKind(perFileName.get(targetFile)?.get(e.name) ?? [], e.file, TYPE_KINDS);
         if (candidates.length === 1) add(e.source, candidates[0].id, "references", "extracted");
@@ -370,6 +376,9 @@ export function resolveEdges(
         if (candidates.length === 1) add(e.source, candidates[0].id, "calls", "extracted");
         continue;
       }
+      // A Java receiver imported by name: a class that lives outside the repo has no in-repo
+      // method to point at, even when a class of the same simple name exists here.
+      if (e.specifier && e.file.endsWith(".java") && !byId.has(resolveJavaImport(e.specifier, javaFilesBySuffix))) continue;
       if (e.viaMember) {
         if (!e.recvType) continue;
         const hit = resolveTypedMember(
@@ -440,7 +449,7 @@ export function resolveEdges(
       // module that defines the name resolves to that definition alone; one
       // that does not (a barrel re-export) keeps the name-based fallback.
       if (e.specifier) {
-        const targetFile = resolveImport(e.specifier, e.file, byId);
+        const targetFile = resolveImport(e.specifier, e.file, byId, opts.tsAliases);
         if (!byId.has(targetFile)) continue;
         const inModule = (perFileName.get(targetFile)?.get(e.name!) ?? []).filter((n) =>
           callKinds.includes(n.kind),
@@ -604,6 +613,11 @@ function resolveTypedMember(
   const visited = new Set<string>([initialType]);
   let frontier = [initialType];
   for (let depth = 0; depth <= MAX_DEPTH && frontier.length; depth++) {
+    // Go: the same method promoted from two embedded types at one depth is an ambiguous
+    // selector, which the compiler rejects, so no call can mean either of them.
+    if (file.endsWith(".go") && frontier.filter((t) => ownerMethod.get(`${t}.${name}`)?.some((c) => reachable(file, c.path))).length > 1) {
+      return "ambiguous";
+    }
     for (const type of frontier) {
       const all = methodMap.get(`${type}.${normalizedName}`)?.filter((c) => reachable(file, c.path));
       if (all && all.length > 0) {
@@ -682,12 +696,25 @@ function resolveTraitMember(
  * Resolve a module specifier to a file node id when it points inside the repo;
  * otherwise return the raw specifier (external package or unresolved path).
  */
-function resolveImport(spec: string, file: string, byId: Map<string, NodeV1>): string {
-  if (!spec.startsWith(".")) return spec;
+function resolveImport(
+  spec: string,
+  file: string,
+  byId: Map<string, NodeV1>,
+  tsAliases?: TsPathConfig[],
+): string {
+  if (!spec.startsWith(".")) {
+    if (!/\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|svelte|astro)$/i.test(file)) return spec;
+    return resolveTsAlias(spec, file, tsAliases, (candidate) => findImportCandidate(candidate, byId)) ?? spec;
+  }
   // Belt-and-braces: `node.path` is posix by construction (`../util/paths.ts`),
   // but this also accepts a hand-written or hand-edited graph.
   const dir = posix.dirname(toPosixPath(file));
   const base = posix.normalize(posix.join(dir, spec));
+  return findImportCandidate(base, byId) ?? spec;
+}
+
+/** The shared candidate order keeps aliases and relative imports equally certain. */
+function findImportCandidate(base: string, byId: Map<string, NodeV1>): string | null {
   const noExt = base.replace(/\.(js|jsx|mjs|cjs|ts|tsx|py)$/, "");
   const candidates = [
     base,
@@ -695,7 +722,7 @@ function resolveImport(spec: string, file: string, byId: Map<string, NodeV1>): s
     ...IMPORT_EXTS.map((e) => `${noExt}/index${e}`),
   ];
   for (const c of candidates) if (byId.has(c)) return c;
-  return spec;
+  return null;
 }
 
 /**
