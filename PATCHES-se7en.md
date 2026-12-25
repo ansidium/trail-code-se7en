@@ -2,7 +2,7 @@
 
 This file inventories the fork delta from `trailhq/Trail-Code`.
 
-The fork incorporates the source changes from upstream `0.31.0` (`ea11a66b`) and is named
+The fork incorporates the source changes from upstream `0.32.0` (`2f727aa8`) and is named
 `trail-code-se7en`. Its primary command is `trail`; `graft` remains a compatible
 alias from the same package, not a second installation. Pascal's
 case-insensitive resolution remains compatible with upstream's language-family
@@ -61,6 +61,10 @@ guard without the Python subprocess exception. It excludes Coffeehouse
 registration and upstream marketplace settings. Pascal preparation and
 extraction share the upstream parser lifecycle, including tree cleanup.
 Case-insensitive Pascal lookups coexist with Go embedding and TS aliases.
+
+Fork release `0.32.0` retires the internal share-session command and sync hooks.
+The optional Claude plugin requires explicit installation and TRAIL_SHARE_SESSION=1
+to open a share. Manual sign-in and the 0.31.0 fork exclusions remain in effect.
 
 ## Modified upstream files
 

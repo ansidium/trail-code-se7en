@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.32.0 (SE7EN)
+
+- **`trail share-session` is gone, and with it the Trail team's internal
+  session sync.** The command, the background send it started at each
+  session start, and its two usage events (`session_shared`,
+  `share_bundle`) are removed. On a laptop that had said yes, the
+  `share-sync` hook it left in `~/.claude/settings.json` now does nothing,
+  and trail takes it out the next time it rewrites its hooks: the first
+  Claude Code session after this upgrade in a repo set up with trail, or
+  `trail init`. The scrubbed copies in `~/.trail/share/` stay on your
+  laptop; delete that folder if you don't want them.
+
 ## 0.31.0 (SE7EN)
 
 - Adopt Trail 0.31.0 graph resolution, WASM memory cleanup, workspace stats,

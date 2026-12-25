@@ -36,3 +36,8 @@ transcripts/
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /.trail/cache/
+# The share server, bundled into the plugin by scripts/build-plugin.mjs.
+/plugin/server/
+# Types Claude Code writes beside a plugin it loads from a folder.
+/plugin/.claude-plugin/types/
+/plugin/tsconfig.json
