@@ -28,6 +28,12 @@ For future upstream updates, merge `upstream/main`, preserve the fork package
 identity and Pascal changes, then run the build, tests and dependency audit.
 The patch inventory is in [PATCHES-se7en.md](PATCHES-se7en.md).
 
+The Claude plugin is optional. Use `trail init --session-sharing` to install
+it explicitly. Opening a session share requires `TRAIL_SHARE_SESSION=1`.
+An explicit `trail join` can add the plugin for a room invitation without
+replacing the global CLI. Upgrading alone does not install the plugin.
+Joining a published room automatically requires `"autoJoin": true` in the room settings.
+
 The upstream documentation follows. Its `@trailhq/trail-code` installation
 examples refer to the original package; use the GitHub command above for Delphi.
 

@@ -2,7 +2,7 @@
 
 This file inventories the fork delta from `trailhq/Trail-Code`.
 
-The fork incorporates the source changes from upstream `0.32.0` (`2f727aa8`) and is named
+The fork incorporates the source changes from upstream `0.33.1` (`0d2ea0c8`) and is named
 `trail-code-se7en`. Its primary command is `trail`; `graft` remains a compatible
 alias from the same package, not a second installation. Pascal's
 case-insensitive resolution remains compatible with upstream's language-family
@@ -65,6 +65,12 @@ Case-insensitive Pascal lookups coexist with Go embedding and TS aliases.
 Fork release `0.32.0` retires the internal share-session command and sync hooks.
 The optional Claude plugin requires explicit installation and TRAIL_SHARE_SESSION=1
 to open a share. Manual sign-in and the 0.31.0 fork exclusions remain in effect.
+
+Fork release `0.33.1` includes the bundled room server. The Claude plugin is optional. Use `trail init --session-sharing` to install
+it explicitly. Opening a session share requires `TRAIL_SHARE_SESSION=1`.
+An explicit `trail join` can add the plugin for a room invitation without
+replacing the global CLI. Upgrading alone does not install the plugin.
+Joining a published room automatically requires `"autoJoin": true` in the room settings.
 
 ## Modified upstream files
 

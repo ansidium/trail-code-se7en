@@ -17,6 +17,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 await build({
+  tsconfigRaw: {},
   entryPoints: { share: join(root, 'dist', 'share', 'main.js'), hook: join(root, 'dist', 'share', 'hook-main.js') },
   bundle: true,
   platform: 'node',

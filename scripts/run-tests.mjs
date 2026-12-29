@@ -82,7 +82,7 @@ writeFileSync(join(home, ".gitconfig"), "[user]\n\tname = graft tests\n\temail =
 // A graft repo moves to trail when a session opens on a machine with the trail
 // command, so a contributor who has trail installed would see test repos move.
 // Off for the run; the tests of the move turn it back on.
-const env = { ...process.env, ...gitEnv, ...tmpEnv, HOME: home, USERPROFILE: home, GRAFT_NO_TRAIL_SWITCH: "1" };
+const env = { ...process.env, ...gitEnv, ...tmpEnv, CI: process.env.CI || "1", HOME: home, USERPROFILE: home, GRAFT_NO_TRAIL_SWITCH: "1" };
 delete env.CLAUDE_CONFIG_DIR;
 delete env.TRAIL_HOME;
 

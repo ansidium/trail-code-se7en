@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.33.1 (SE7EN)
+
+Updated to upstream 0.33.1 with the decision inbox and rooms.
+The Claude plugin is optional. Use `trail init --session-sharing` to install
+it explicitly. Opening a session share requires `TRAIL_SHARE_SESSION=1`.
+An explicit `trail join` can add the plugin for a room invitation without
+replacing the global CLI. Upgrading alone does not install the plugin.
+Joining a published room automatically requires `"autoJoin": true` in the room settings.
+
 ## 0.32.0 (SE7EN)
 
 - **`trail share-session` is gone, and with it the Trail team's internal
