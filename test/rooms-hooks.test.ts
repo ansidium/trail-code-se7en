@@ -21,7 +21,7 @@ import { installParams } from "../plugin/rooms/server/src/install.mjs";
 import { countsOff } from "../plugin/rooms/server/src/pr-report.mjs";
 import { isJustMe as roomsJustMe } from "../plugin/rooms/server/src/just-me.mjs";
 import { autoJoinPlan } from "../plugin/rooms/server/src/rooms.mjs";
-import { Store } from "../plugin/rooms/server/src/store.mjs";
+import { Store, updateSettings } from "../plugin/rooms/server/src/store.mjs";
 import { WRAP_UP, sessionQuestions } from "../plugin/rooms/server/src/questions.mjs";
 import { waitingSessions } from "../plugin/rooms/server/src/waiting.mjs";
 import { startServer } from "../plugin/rooms/server/test/session.mjs";
@@ -105,6 +105,8 @@ test("where Trail is just for them, nothing offers a room, an invite or sharing 
       const here = ann.hook("rooms");
       return { start, line: ann.hook("status").offer, repo: here.here.repo, open: here.open.length, joins: autoJoinPlan({ home: ann.home, projectDir: ann.folder }) !== null };
     };
+    assert.equal(autoJoinPlan({ home: ann.home, projectDir: ann.folder }), null);
+    updateSettings(ann.home, { autoJoin: true });
     const team = offered();
     assert.match(team.start, /This repo has a room/);
     assert.deepEqual({ ...team, start: "" }, { start: "", line: { kind: "repo", name: "the team" }, repo: true, open: 1, joins: elsewhere });

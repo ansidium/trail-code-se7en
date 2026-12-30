@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.34.1 (SE7EN)
+
+Updated to upstream 30268a17 with separate Todos and Decisions tabs.
+
 ## 0.33.1 (SE7EN)
 
 Updated to upstream 0.33.1 with the decision inbox and rooms.

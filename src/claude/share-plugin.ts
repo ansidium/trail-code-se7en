@@ -139,7 +139,7 @@ export function keepPluginCurrent(env: Env = process.env, from = packagedPlugin(
 // ---- Claude Code's own side ----
 
 function claude(args: string[], env: Env): { ok: boolean; said: string } {
-  const options = { env, encoding: 'utf8' as const, timeout: 60_000, windowsHide: true };
+  const options = { env, encoding: 'utf8' as const, timeout: 60_000 };
   // Windows may resolve claude to a .cmd shim. Keep the one variable argument
   // out of the command text and quote its expansion, including paths with spaces.
   const windows = process.platform === 'win32';
@@ -148,10 +148,10 @@ function claude(args: string[], env: Env): { ok: boolean; said: string } {
   const r = windows
     ? spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/v:off', '/s', '/c',
         adding ? 'claude plugin marketplace add "%TRAIL_MARKETPLACE_DIR%"' : `claude plugin ${args.join(' ')}`], {
-        ...options, windowsVerbatimArguments: true,
+        ...options, windowsHide: true, windowsVerbatimArguments: true,
         env: adding ? { ...env, TRAIL_MARKETPLACE_DIR: args[2] } : env,
       })
-    : spawnSync('claude', ['plugin', ...args], options);
+    : spawnSync('claude', ['plugin', ...args], { ...options, windowsHide: true });
   return { ok: !r.error && r.status === 0, said: (r.error?.message ?? `${r.stderr ?? ''}${r.stdout ?? ''}`).trim() };
 }
 const byHand = (env: Env) => [`    /plugin marketplace add ${pluginHome(env)}`, `    /plugin install ${PLUGIN_ID}`];
