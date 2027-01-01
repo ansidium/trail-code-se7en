@@ -1,7 +1,6 @@
 // The room pane's pictures and the app's look: SVGs drawn as strings, and
-// the greys and sizes of its cards. The terminal draws none of it
-// (house-terminal.tsx says what it draws instead); the app renderer
-// (house-app.tsx) and the screens not split yet (house-screens.tsx) do.
+// the greys and sizes of its cards, for house-app.tsx and
+// house-screens.tsx.
 
 import { agentBlob } from './face-art'
 import { BADGE_SIZE, ON_BADGE, badgeColour } from './room-scene'
@@ -63,7 +62,7 @@ export const chevronSvg = (lit: boolean, up: boolean, accent = false) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><path d="${up ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'}" fill="none" stroke="${lit && accent ? '#d97757' : '#8a877f'}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 // A message's tools: a 16px stroke on a 16 by 16 frame, the Claude one in
 // the accent colour.
-export const TOOL_PATHS: Record<Exclude<ToolIcon, 'claude'>, string> = {
+const TOOL_PATHS: Record<Exclude<ToolIcon, 'claude'>, string> = {
   reply: '<path d="M6.5 4 3 7.5 6.5 11"/><path d="M3.5 7.5h6a3.5 3.5 0 0 1 3.5 3.5v1"/>',
   seen: '<path d="M1.75 8S4 3.75 8 3.75 14.25 8 14.25 8 12 12.25 8 12.25 1.75 8 1.75 8Z"/><circle cx="8" cy="8" r="2"/>',
   done: '<circle cx="8" cy="8" r="5.75"/><path d="M5.6 8.1 7.3 9.8 10.5 6.4"/>',
@@ -71,6 +70,7 @@ export const TOOL_PATHS: Record<Exclude<ToolIcon, 'claude'>, string> = {
   work: '<path d="M5 3.25v9.5L12.5 8Z"/>',
   move: '<path d="M2.75 8h10.5M9.25 4l4 4-4 4"/>',
   delete: '<path d="M2.75 4.25h10.5M6 4V2.75h4V4M4 4.25l.6 9h6.8l.6-9M6.75 7v3.5M9.25 7v3.5"/>',
+  clear: '<path d="M4.25 4.25l7.5 7.5M11.75 4.25l-7.5 7.5"/>',
   nudge: '<path d="M4 11.5V7.5a4 4 0 0 1 8 0v4l1 1.25H3Z"/><path d="M6.75 14a1.4 1.4 0 0 0 2.5 0"/>',
   github: '<path d="M6 13.5c-3 1-3-1.5-4.25-1.75M10 15v-2.4a2 2 0 0 0-.6-1.6c2-.25 4.1-1 4.1-4.5a3.5 3.5 0 0 0-1-2.4 3.2 3.2 0 0 0-.05-2.4s-.8-.25-2.6 1a9 9 0 0 0-4.7 0C3.35 2.45 2.55 2.7 2.55 2.7a3.2 3.2 0 0 0-.05 2.4 3.5 3.5 0 0 0-1 2.4c0 3.5 2.1 4.25 4.1 4.5a2 2 0 0 0-.6 1.6V15"/>',
 }
@@ -79,6 +79,11 @@ const CLAUDE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100
 export const toolSvg = (path: ToolIcon) =>
   path === 'claude' ? CLAUDE_SVG :
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><g fill="none" stroke="#8a877f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${TOOL_PATHS[path]}</g></svg>`
+
+// Which session a row is from, and its folder: small and pale, beside words.
+const meta = (paths: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><g fill="none" stroke="#a9a69d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${paths}</g></svg>`
+export const SESSION_SVG = meta('<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="m4.5 6 2 2-2 2M8.5 10h3"/>')
+export const FOLDER_SVG = meta('<path d="M1.75 12V4.25c0-.55.45-1 1-1h3.1l1.5 1.75h5.9c.55 0 1 .45 1 1V12c0 .55-.45 1-1 1H2.75c-.55 0-1-.45-1-1Z"/>')
 
 // Send: a round button, orange once there's something to send.
 export const SEND = 28
@@ -104,9 +109,16 @@ export function fromSvg(from: keyof typeof FROM_WORDS): string {
   }[from]
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">${drawn}</svg>`
 }
+// A session stands still for the person: a red dot that glows, still for
+// anyone who asks for less motion.
+export const BLOCKED_DOT =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14" width="14" height="14">' +
+  '<style>.g{animation:g 1.6s ease-in-out infinite;transform-origin:7px 7px}@keyframes g{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:.5;transform:scale(1)}}' +
+  '@media (prefers-reduced-motion:reduce){.g{animation:none;opacity:.35}}</style>' +
+  '<circle class="g" cx="7" cy="7" r="6.5" fill="#e5484d"/><circle cx="7" cy="7" r="3.5" fill="#e5484d"/></svg>'
 // Where a todo stands, as a ring that fills: empty to do, half full under
 // way, nearly full in review, and dashed while it waits on others.
-export const stateSvg = (state: 'todo' | 'doing' | 'review' | 'waiting' | 'follow') => {
+export const stateSvg = (state: 'todo' | 'doing' | 'review' | 'waiting') => {
   const pie = (colour: string, end: string, large: 0 | 1) => `<circle cx="8" cy="8" r="6.25" fill="none" stroke="${colour}" stroke-width="1.5"/><path d="M8 8V4.25A3.75 3.75 0 ${large} 1 ${end}Z" fill="${colour}"/>`
   const drawn = {
     todo: '<circle cx="8" cy="8" r="6.25" fill="none" stroke="#8a877f" stroke-width="1.5"/>',
@@ -114,7 +126,6 @@ export const stateSvg = (state: 'todo' | 'doing' | 'review' | 'waiting' | 'follo
     review: pie('#2EA043', '4.25 8', 1),
     waiting: '<circle cx="8" cy="8" r="6.25" fill="none" stroke="#8a877f" stroke-width="1.5" stroke-dasharray="2.2 1.73"/>',
     // An arrow back: to the session that asked.
-    follow: '<path d="M6.5 3 3 6.5 6.5 10M3 6.5h6a4 4 0 0 1 4 4V13" fill="none" stroke="#8a877f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">${drawn[state]}</svg>`
 }
@@ -165,6 +176,12 @@ const LOGO_DOTS = [
   '................',
 ]
 export const LOGO = 22
+// Trail's mark, the brand kit's own shape and red (Trail-Logo-Icon.svg), cut
+// close to its edges so that it fills its place. It reads on a light pane and a
+// dark one. The cup under it is a room's.
+export const TRAIL_SVG =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4.5 4.5 25 25" width="${LOGO}" height="${LOGO}">` +
+  '<path d="M29 11.3407V13.3948H22.4359V26.9435H20.3973V11.3407H29ZM17.8977 20.4411V26.9435H15.8591V20.4411H17.8977ZM13.6432 15.6256V26.9435H11.6046V17.6798H5V15.6256H13.6432ZM17.8977 11.3407V18.0471H15.8591V13.3948H5V11.3407H17.8977ZM29 15.6256V17.6798H24.814V15.6256H29ZM29 7.05566V9.10987H13.7927V7.05566H29ZM11.4146 7.05566V9.10987H5V7.05566H11.4146Z" fill="#F23030"/></svg>'
 // The steam moves: its dots swap sides every 0.8 s, as pixel steam rises,
 // fainter as it goes up. Drawn as an image, the SVG's own CSS runs it; it
 // stays still for anyone who asks for less motion.

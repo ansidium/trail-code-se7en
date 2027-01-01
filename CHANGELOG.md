@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.3 (SE7EN)
+
+Updated to upstream de024f42. Kept the Delphi fork installer and explicit sharing controls.
+
 ## 0.34.1 (SE7EN)
 
 Updated to upstream 30268a17 with separate Todos and Decisions tabs.

@@ -2,7 +2,7 @@
 
 This file inventories the fork delta from `trailhq/Trail-Code`.
 
-The fork incorporates the source changes from upstream `0.34.1` (`30268a17`) and is named
+The fork incorporates the source changes from upstream `0.35.3` (`de024f42`) and is named
 `trail-code-se7en`. Its primary command is `trail`; `graft` remains a compatible
 alias from the same package, not a second installation. Pascal's
 case-insensitive resolution remains compatible with upstream's language-family

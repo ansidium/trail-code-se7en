@@ -60,6 +60,21 @@ if (rawConcurrency !== undefined && rawConcurrency !== "") {
   concurrencyArgs.push(`--test-concurrency=${rawConcurrency}`);
 }
 
+// CI splits the Windows run over several machines: GRAFT_TEST_SHARD=2/3 is
+// the second of three. Node deals the sorted list out in turn, so neighbours (often
+// equally slow) land on different machines. Unset runs every file. A bad
+// value stops the run, so a typo can't quietly skip tests.
+const shardArgs = [];
+const rawShard = process.env.GRAFT_TEST_SHARD;
+if (rawShard !== undefined && rawShard !== "") {
+  const [, index, total] = /^([1-9]\d*)\/([1-9]\d*)$/.exec(rawShard) ?? [];
+  if (!index || Number(index) > Number(total)) {
+    console.error(`✗ GRAFT_TEST_SHARD must look like 1/3, got '${rawShard}'`);
+    process.exit(1);
+  }
+  shardArgs.push(`--test-shard=${rawShard}`);
+}
+
 // Tests make thousands of scratch repos and homes under the temp folder and
 // don't all remove them: a day of runs left over 50,000 folders (6 GB). Give the
 // run its own temp folder and remove it at the end, whatever the outcome.
@@ -90,7 +105,7 @@ delete env.TRAIL_HOME;
 // probe deadline on Windows. Bound competing workers without changing the
 // production deadline or the tests that enforce it.
 const concurrency = concurrencyArgs.length ? concurrencyArgs : process.platform === "win32" ? ["--test-concurrency=4"] : [];
-const result = spawnSync(process.execPath, ["--import", "tsx", "--test", ...concurrency, ...files], {
+const result = spawnSync(process.execPath, ["--import", "tsx", "--test", ...concurrency, ...shardArgs, ...files], {
   cwd: repoRoot,
   stdio: "inherit",
   env,

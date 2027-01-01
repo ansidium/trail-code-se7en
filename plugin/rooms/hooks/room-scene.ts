@@ -1,6 +1,7 @@
-import type { AgentWaiting, Ask, Feed, FeedDecision, FeedDone, FeedSource, FeedTodo, Fresh, Heard, Moves, NeedsYou, OtherHouse, PersonWork, RoomView, Rules, Seat, SentForYou, SessionQuestion, SharedHere, SharedSessions, VisitHere } from '../types'
+import type { AgentWaiting, Ask, Feed, FeedDecision, FeedDone, FeedSource, FeedTodo, Fresh, Heard, Moves, NeedsYou, OtherHouse, PersonWork, RoomView, Seat, SentForYou, SessionQuestion, SharedHere, SharedSessions, Trace, VisitHere } from '../types'
 
 import { reviewsAskedOf } from './github-asks'
+import { testVersionOf } from './test-bar'
 import type { ReadFrom } from './latest'
 
 // The room pane's view of the room, apart from the engine so it can be tested
@@ -114,19 +115,17 @@ export type Status = {
   houses?: { house?: unknown; forMe?: unknown; ask?: { from?: unknown; room?: unknown; quote?: unknown } | null; home?: unknown; kind?: unknown; here?: unknown }[]
   // The coffeehouse shown, when the pane asked for another one.
   lookingAt?: unknown
+  // The test version of Trail this is (test-bar.tsx). Absent in a release.
+  test?: unknown
   // That coffeehouse is one made for a session the person shared.
   shared?: unknown
-  // How the person's messages go out, and whether questions are answered
-  // here without them.
-  mode?: unknown
-  autoAnswer?: unknown
-  // The person's own sessions that wait on them, and what answers for them
-  // here (absent from older scripts).
+  // The person's own sessions that wait on them (absent from older scripts).
   agentsWaiting?: unknown
   sessionQuestions?: unknown
+  // Which session of theirs sent each of their messages in this room.
+  traces?: unknown
   // Reviews asked of the person on GitHub (github-asks.ts).
   reviewsAsked?: unknown
-  rules?: unknown
   // The person's own list and what waits on them elsewhere, from their
   // feed folder (server/src/feed.mjs); absent from older scripts.
   feed?: unknown
@@ -336,7 +335,18 @@ export function sessionQuestionsOf(s: Pick<Status, 'sessionQuestions'>): Session
     if (typeof q.chat !== 'string' || !CHAT_ID.test(q.chat) || typeof q.at !== 'number' || !Number.isFinite(q.at)) return []
     const ask = text(q.ask, 200)
     const about = text(q.about, 400)
-    return [{ chat: q.chat, ...(ask ? { ask } : {}), ...(ask && about ? { about } : {}), ...(q.woken === true ? { woken: true } : {}), at: q.at, ago: text(q.ago, 20) ?? '' }]
+    return [{ chat: q.chat, ...(ask ? { ask } : {}), ...(ask && about ? { about } : {}), ...(ask && q.blocked === true ? { blocked: true } : {}), ...(q.woken === true ? { woken: true } : {}), at: q.at, ago: text(q.ago, 20) ?? '' }]
+  })
+}
+
+// Which session sent each message, held to the same. A folder goes in a command
+// the person pastes, so one with a line break in it is no folder.
+export function tracesOf(s: Pick<Status, 'traces'>): Trace[] {
+  return (Array.isArray(s.traces) ? (s.traces as unknown[]) : []).flatMap(raw => {
+    const t = (raw ?? {}) as Record<string, unknown>
+    if (typeof t.seq !== 'number' || !Number.isInteger(t.seq) || typeof t.session !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(t.session)) return []
+    if (typeof t.folder !== 'string' || !t.folder || t.folder.length > 1000 || /[\u0000-\u001f\u007f]/.test(t.folder)) return []
+    return [{ seq: t.seq, session: t.session, folder: t.folder, ...(typeof t.chat === 'string' && CHAT_ID.test(t.chat) ? { chat: t.chat } : {}) }]
   })
 }
 
@@ -426,21 +436,6 @@ export function feedOf(s: Pick<Status, 'feed'>): Feed | null {
   return { sources, todos, decisions, ...(done.length ? { done } : {}) }
 }
 
-// What answers for the person here, as the pane may show it. Null from an
-// older script.
-export function rulesOf(s: Pick<Status, 'rules'>): Rules | null {
-  const r = s.rules as { people?: unknown; nameable?: unknown; published?: unknown } | undefined
-  if (!r || typeof r !== 'object') return null
-  const plain = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9 .'’_-]{1,60}$/.test(v)
-  const people = (Array.isArray(r.people) ? r.people : []).flatMap(raw => {
-    const p = (raw ?? {}) as { name?: unknown; login?: unknown; acts?: unknown }
-    if (!plain(p.name)) return []
-    const login = typeof p.login === 'string' && /^[A-Za-z0-9-]{1,39}$/.test(p.login) ? p.login : null
-    return [{ name: p.name, ...(login ? { login } : {}), ...(p.acts === true ? { acts: true } : {}) }]
-  })
-  return { people, nameable: (Array.isArray(r.nameable) ? r.nameable : []).filter(plain), published: r.published === true }
-}
-
 // "Closes in 23h": whole hours, then days past two, so it changes seldom.
 export function closesIn(expiresAt: unknown, now = Date.now()): string | null {
   if (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)) return null
@@ -496,9 +491,10 @@ function waitsOf(s: Status) {
 
 export function roomView(s: Status): RoomView {
   const sessions = sharedSessions(s)
+  const test = testVersionOf(s.test)
   if (!s.inRoom) {
     const houses = otherHouses(s)
-    return { kind: 'outside', ...(houses.length ? { houses } : {}), ...(sessions ? { sessions } : {}), ...waitsOf(s) }
+    return { kind: 'outside', ...(test ? { test } : {}), ...(houses.length ? { houses } : {}), ...(sessions ? { sessions } : {}), ...waitsOf(s) }
   }
   const [share] = sharedOf(s.share)
   const [visit] = visitOf(s.visit)
@@ -516,6 +512,7 @@ export function roomView(s: Status): RoomView {
   const seated = others.filter(p => !asking.has(p.name))
   return {
     kind: 'room',
+    ...(test ? { test } : {}),
     title: named(s.roomName) ?? named(s.folder),
     ...innerRooms(s),
     ...(s.houses?.length ? { houses: otherHouses(s) } : {}),
@@ -593,10 +590,8 @@ export function roomView(s: Status): RoomView {
     handOverToYou: s.handOverToYou && handName(s.handOverToYou.from) && handAt(s.handOverToYou.at) ? { from: s.handOverToYou.from, at: s.handOverToYou.at } : null,
     handOverPending: s.handOverPending && handName(s.handOverPending.to) && handAt(s.handOverPending.at) ? { to: s.handOverPending.to, at: s.handOverPending.at } : null,
     handedOver: handedOverIn(s),
-    ...(s.mode === 'auto' || s.mode === 'manual' || s.mode === null ? { mode: s.mode } : {}),
-    ...(typeof s.autoAnswer === 'boolean' ? { autoAnswer: s.autoAnswer } : {}),
     ...waitsOf(s),
-    ...(s.rules ? { rules: rulesOf(s) } : {}),
+    ...(Array.isArray(s.traces) ? { traces: tracesOf(s) } : {}),
   }
 }
 

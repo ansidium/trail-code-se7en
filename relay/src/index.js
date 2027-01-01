@@ -507,6 +507,8 @@ export class Room extends DurableObject {
       createArtifactTables(this.sql);
       this.sql.exec(`INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', '13')`);
     }
+    //  14 made tables for team boards, a feature since taken out. A relay that
+    //  has them keeps them, unread. The next version is 15.
     // Who made each standing code (their member-secret hash), so a member's
     // newer code takes the place of their older one in the count. Added in
     // place rather than as a schema version: it needs no backfill (older

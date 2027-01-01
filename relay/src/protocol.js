@@ -284,6 +284,7 @@ export function parseClientFrame(raw) {
     return { type: "active", ago: frame.ago ?? 0 };
   }
 
+
   if (frame.type === "require_sign_in") return { type: "require_sign_in" };
 
   if (frame.type === "make_private") return { type: "make_private" };
